@@ -1,0 +1,23 @@
+2026-03-04 17:09:16.777 +00:00 [INF] Application starting. Environment: Development
+2026-03-04 17:09:20.126 +00:00 [INF] Application started. Listening for requests.
+2026-03-04 17:09:20.210 +00:00 [INF] Now listening on: http://localhost:5000
+2026-03-04 17:09:20.214 +00:00 [INF] Application started. Press Ctrl+C to shut down.
+2026-03-04 17:09:20.222 +00:00 [INF] Hosting environment: Development
+2026-03-04 17:09:20.225 +00:00 [INF] Content root path: C:\Users\user\Documents\GitHub\fs-lab-assignment-sportsstore-73876\SportsStore
+2026-03-04 17:32:18.519 +00:00 [INF] HTTP GET / responded 200 in 1154.8809 ms
+2026-03-04 17:32:18.585 +00:00 [INF] HTTP GET /lib/bootstrap/css/bootstrap.min.css responded 200 in 34.7779 ms
+2026-03-04 17:32:18.585 +00:00 [INF] HTTP GET /lib/font-awesome/css/all.min.css responded 200 in 34.7719 ms
+2026-03-04 17:32:18.639 +00:00 [INF] HTTP GET /lib/font-awesome/webfonts/fa-solid-900.woff2 responded 200 in 16.0458 ms
+2026-03-04 17:32:18.673 +00:00 [INF] HTTP GET /favicon.ico responded 200 in 50.3576 ms
+2026-03-04 17:32:26.417 +00:00 [INF] HTTP GET /Cart responded 200 in 48.7341 ms
+2026-03-04 17:32:26.449 +00:00 [INF] HTTP GET /favicon.ico responded 200 in 8.3560 ms
+2026-03-04 17:32:28.546 +00:00 [INF] HTTP GET / responded 200 in 16.2566 ms
+2026-03-04 17:32:28.578 +00:00 [INF] HTTP GET /favicon.ico responded 200 in 7.6753 ms
+2026-03-04 17:32:30.806 +00:00 [INF] HTTP GET /Chess/Page1 responded 200 in 8.7536 ms
+2026-03-04 17:32:30.840 +00:00 [INF] HTTP GET /favicon.ico responded 200 in 5.9140 ms
+2026-03-04 17:32:32.614 +00:00 [INF] HTTP GET /Chess/Page1 responded 200 in 9.9070 ms
+2026-03-04 17:32:32.649 +00:00 [INF] HTTP GET /favicon.ico responded 200 in 8.0872 ms
+2026-03-04 17:32:33.582 +00:00 [INF] HTTP GET /Soccer/Page1 responded 200 in 5.7715 ms
+2026-03-04 17:32:33.613 +00:00 [INF] HTTP GET /favicon.ico responded 200 in 6.4858 ms
+2026-03-04 17:32:34.677 +00:00 [INF] HTTP GET /Watersports/Page1 responded 200 in 10.2382 ms
+2026-03-04 17:32:34.713 +00:00 [INF] HTTP GET /favicon.ico responded 200 in 5.2176 ms
