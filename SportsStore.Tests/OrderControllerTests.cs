@@ -1,77 +1,127 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using Moq;
 using SportsStore.Controllers;
 using SportsStore.Models;
+using SportsStore.Services;
 using Xunit;
 
 namespace SportsStore.Tests {
 
     public class OrderControllerTests {
 
+        private static ILogger<OrderController> CreateLogger() =>
+            new Mock<ILogger<OrderController>>().Object;
+
+        private static IStripePaymentService CreateStripe(bool returnUrl, string? url = null)
+        {
+            var mock = new Mock<IStripePaymentService>();
+            if (returnUrl)
+            {
+                mock.Setup(s => s.CreateCheckoutSessionAsync(
+                        It.IsAny<long>(),
+                        It.IsAny<string>(),
+                        It.IsAny<string>(),
+                        It.IsAny<IReadOnlyDictionary<string, string>>(),
+                        It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(url ?? "https://checkout.stripe.com/test-session");
+            }
+            return mock.Object;
+        }
+
         [Fact]
-        public void Cannot_Checkout_Empty_Cart() {
-            // Arrange - create a mock repository
-            Mock<IOrderRepository> mock = new Mock<IOrderRepository>();
-            // Arrange - create an empty cart
+        public async Task Cannot_Checkout_Empty_Cart() {
+            var mock = new Mock<IOrderRepository>();
             Cart cart = new Cart();
-            // Arrange - create the order
             Order order = new Order();
-            // Arrange - create an instance of the controller
-            OrderController target = new OrderController(mock.Object, cart);
+            var stripe = CreateStripe(returnUrl: false);
+            OrderController target = new OrderController(mock.Object, cart, stripe, CreateLogger());
+            target.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
 
-            // Act
-            ViewResult? result = target.Checkout(order) as ViewResult;
+            ViewResult? result = (await target.Checkout(order, default)) as ViewResult;
 
-            // Assert - check that the order hasn't been stored 
             mock.Verify(m => m.SaveOrder(It.IsAny<Order>()), Times.Never);
-            // Assert - check that the method is returning the default view
             Assert.True(string.IsNullOrEmpty(result?.ViewName));
-            // Assert - check that I am passing an invalid model to the view
             Assert.False(result?.ViewData.ModelState.IsValid);
         }
 
         [Fact]
-        public void Cannot_Checkout_Invalid_ShippingDetails() {
-
-            // Arrange - create a mock order repository
-            Mock<IOrderRepository> mock = new Mock<IOrderRepository>();
-            // Arrange - create a cart with one item
+        public async Task Cannot_Checkout_Invalid_ShippingDetails() {
+            var mock = new Mock<IOrderRepository>();
             Cart cart = new Cart();
-            cart.AddItem(new Product(), 1);
-            // Arrange - create an instance of the controller
-            OrderController target = new OrderController(mock.Object, cart);
-            // Arrange - add an error to the model
+            cart.AddItem(new Product { Price = 10 }, 1);
+            var stripe = CreateStripe(returnUrl: false);
+            OrderController target = new OrderController(mock.Object, cart, stripe, CreateLogger());
             target.ModelState.AddModelError("error", "error");
+            var ctx = new DefaultHttpContext();
+            ctx.Session = new TestSession();
+            target.ControllerContext = new ControllerContext { HttpContext = ctx };
 
-            // Act - try to checkout
-            ViewResult? result = target.Checkout(new Order()) as ViewResult;
+            ViewResult? result = (await target.Checkout(new Order(), default)) as ViewResult;
 
-            // Assert - check that the order hasn't been passed stored
             mock.Verify(m => m.SaveOrder(It.IsAny<Order>()), Times.Never);
-            // Assert - check that the method is returning the default view
             Assert.True(string.IsNullOrEmpty(result?.ViewName));
-            // Assert - check that I am passing an invalid model to the view
             Assert.False(result?.ViewData.ModelState.IsValid);
         }
 
         [Fact]
-        public void Can_Checkout_And_Submit_Order() {
-            // Arrange - create a mock order repository
-            Mock<IOrderRepository> mock = new Mock<IOrderRepository>();
-            // Arrange - create a cart with one item
+        public async Task Checkout_Redirects_To_Stripe_When_Valid() {
+            var mock = new Mock<IOrderRepository>();
             Cart cart = new Cart();
-            cart.AddItem(new Product(), 1);
-            // Arrange - create an instance of the controller
-            OrderController target = new OrderController(mock.Object, cart);
+            cart.AddItem(new Product { Price = 10 }, 1);
+            var stripeMock = new Mock<IStripePaymentService>();
+            stripeMock
+                .Setup(s => s.CreateCheckoutSessionAsync(
+                    It.IsAny<long>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<IReadOnlyDictionary<string, string>>(),
+                    It.IsAny<CancellationToken>()))
+                .ReturnsAsync("https://checkout.stripe.com/test-session");
 
-            // Act - try to checkout
-            RedirectToPageResult? result =
-                    target.Checkout(new Order()) as RedirectToPageResult;
+            OrderController target = new OrderController(mock.Object, cart, stripeMock.Object, CreateLogger());
+            var ctx = new DefaultHttpContext();
+            ctx.Session = new TestSession();
+            ctx.Request.Scheme = "https";
+            ctx.Request.Host = new HostString("localhost", 5001);
+            target.ControllerContext = new ControllerContext { HttpContext = ctx };
 
-            // Assert - check that the order has been stored
-            mock.Verify(m => m.SaveOrder(It.IsAny<Order>()), Times.Once);
-            // Assert - check that the method is redirecting to the Completed action
-            Assert.Equal("/Completed", result?.PageName);
+            var order = new Order { Name = "Test", Line1 = "L1", City = "C", State = "S", Country = "CO" };
+            RedirectResult? result = (await target.Checkout(order, default)) as RedirectResult;
+
+            mock.Verify(m => m.SaveOrder(It.IsAny<Order>()), Times.Never);
+            Assert.NotNull(result);
+            Assert.StartsWith("https://checkout.stripe.com", result!.Url);
+        }
+    }
+
+    internal class TestSession : ISession
+    {
+        private readonly Dictionary<string, byte[]> _store = new();
+
+        public string Id => "test";
+        public bool IsAvailable => true;
+        public IEnumerable<string> Keys => _store.Keys;
+
+        public void Clear() => _store.Clear();
+
+        public Task CommitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task LoadAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public void Remove(string key) => _store.Remove(key);
+
+        public void Set(string key, byte[] value) => _store[key] = value;
+
+        public bool TryGetValue(string key, out byte[]? value)
+        {
+            bool ok = _store.TryGetValue(key, out var v);
+            value = v;
+            return ok;
         }
     }
 }
