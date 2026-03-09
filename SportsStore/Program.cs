@@ -1,17 +1,23 @@
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using SportsStore.Models;
-
 using Microsoft.AspNetCore.Identity;
+using Serilog;
+using SportsStore.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllersWithViews();
+builder.Host.UseSerilog((context, config) =>
+{
+    config.ReadFrom.Configuration(context.Configuration);
+});
 
+builder.Services.AddControllersWithViews();
+builder.Services.AddScoped<IStripePaymentService, StripePaymentService>();
 builder.Services.AddDbContext<StoreDbContext>(opts => {
     opts.UseSqlServer(
         builder.Configuration["ConnectionStrings:SportsStoreConnection"]);
 });
-
 builder.Services.AddScoped<IStoreRepository, EFStoreRepository>();
 builder.Services.AddScoped<IOrderRepository, EFOrderRepository>();
 
@@ -31,8 +37,36 @@ builder.Services.AddIdentity<IdentityUser, IdentityRole>()
 
 var app = builder.Build();
 
-if (app.Environment.IsProduction()) {
-    app.UseExceptionHandler("/error");
+app.Use(async (context, next) =>
+{
+    context.Request.EnableBuffering();
+    await next();
+});
+
+app.UseSerilogRequestLogging(opts =>
+{
+    opts.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
+    {
+        diagnosticContext.Set("RequestPath", httpContext.Request.Path);
+        diagnosticContext.Set("RequestMethod", httpContext.Request.Method);
+    };
+});
+
+app.Logger.LogInformation("Application starting. Environment: {Environment}", app.Environment.EnvironmentName);
+
+if (app.Environment.IsProduction())
+{
+    app.UseExceptionHandler(appError =>
+    {
+        appError.Run(async context =>
+        {
+            var logger = context.RequestServices.GetRequiredService<ILogger<Program>>();
+            var ex = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+            if (ex != null)
+                logger.LogError(ex, "Unhandled exception: {Message}", ex.Message);
+            context.Response.Redirect("/error");
+        });
+    });
 }
 
 app.UseRequestLocalization(opts => {
@@ -68,5 +102,7 @@ app.MapFallbackToPage("/admin/{*catchall}", "/Admin/Index");
 
 SeedData.EnsurePopulated(app);
 IdentitySeedData.EnsurePopulated(app);
+
+app.Logger.LogInformation("Application started. Listening for requests.");
 
 app.Run();
