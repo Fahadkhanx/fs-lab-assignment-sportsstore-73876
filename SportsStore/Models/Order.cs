@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace SportsStore.Models {
@@ -33,5 +33,9 @@ namespace SportsStore.Models {
 
         [BindNever]
         public bool Shipped { get; set; }
+
+        /// <summary>Stripe Checkout Session ID for payment confirmation.</summary>
+        [BindNever]
+        public string? StripeSessionId { get; set; }
     }
 }
